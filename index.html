@@ -197,7 +197,7 @@ function vImpressum(){
   <p><b>Datenschutz</b><br>Die App benötigt keine Anmeldung und erhebt keine personenbezogenen Daten. Der Lernfortschritt wird ausschließlich lokal im Browser Ihres Geräts gespeichert (Local Storage); für die Offline-Nutzung legt die App ihre Dateien zusätzlich im Zwischenspeicher Ihres Geräts ab und nicht an den Anbieter übertragen. Es werden keine externen Schriftarten, Tracker, Cookies oder Analysedienste eingebunden.</p>
   <p><b>Hosting</b><br>Die App wird über GitHub Pages bereitgestellt (GitHub Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA, ein Unternehmen der Microsoft-Gruppe). Beim Aufruf verarbeitet der Hoster technisch bedingt Zugriffsdaten wie die IP-Adresse, um die Seite auszuliefern und die Sicherheit zu gewährleisten (Art. 6 Abs. 1 lit. f DSGVO). Dabei kann eine Übermittlung in die USA stattfinden. Näheres siehe die Datenschutzhinweise von GitHub. Der Anbieter dieser App hat auf diese Verarbeitung keinen Einfluss und erhält keine Auswertung.</p>
   <p><b>Externe Links</b><br>Der freiwillige Spendenlink führt zu PayPal. Erst mit dem Klick verlassen Sie die App; für die Verarbeitung dort gilt die Datenschutzerklärung von PayPal.</p>
-  <p><b>Ihre Rechte</b><br>Soweit personenbezogene Daten verarbeitet werden, haben Sie die Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit sowie das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde (in Bayern: Bayerisches Landesamt für Datenschutzaufsicht, Ansbach). Verantwortlich ist Christian Strobel, Anschrift wie oben, E-Mail wie oben.</p>  <p class="small muted">App-Version 2026.12.24-3e411f · Rechtsstand Dezember 2026</p></div>`;
+  <p><b>Ihre Rechte</b><br>Soweit personenbezogene Daten verarbeitet werden, haben Sie die Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit sowie das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde (in Bayern: Bayerisches Landesamt für Datenschutzaufsicht, Ansbach). Verantwortlich ist Christian Strobel, Anschrift wie oben, E-Mail wie oben.</p>  <p class="small muted">App-Version 2026.12.24-8d6550 · Rechtsstand Dezember 2026</p></div>`;
 }
 
 /* ============ KOPF ============ */
@@ -297,7 +297,7 @@ function vGesetze(){
 }
 /* ============ VERWEISE: Mouseover / Antippen zeigt den Gesetzestext ============ */
 const OTHERLAW=/^(AO|AEAO|HGB|UStG|UStAE|KStG|GewStG|BGB|InsO|AktG|GmbHG|BewG|ErbStG|GrEStG|SGB|EStDV|LStDV|UmwStG|AStG|InvStG|KraftStG|FGO|StGB|GG|BetrAVG|EStR|EStH|KStR|LStR|ZPO|GenG|PartGG|FVG|VAG|WpHG|KWG|UStDV|PublG|StBerG|OWiG|DBA|EStG-E)\b/;
-function scanRefs(text){
+function scanRefs(text,after,pre){after=after||'';pre=pre||'';
   const out=[],re=/§§?\s*/g;let m;
   while((m=re.exec(text))){
     const multi=m[0].startsWith('§§');let pos=m.index+m[0].length;const items=[];let first=true;
@@ -308,18 +308,24 @@ function scanRefs(text){
       pos=r.lastIndex;first=false;if(!multi)break;
       const sp=/\s*(?:,|und|oder|bis|sowie)\s*/y;sp.lastIndex=pos;if(!sp.exec(text))break;pos=sp.lastIndex}
     if(!items.length)continue;
-    const rest=text.slice(pos).replace(/^\s+/,'');let ok=true;
-    if(/^EStG\b/.test(rest))ok=true;
+    const before=(pre+text.slice(0,m.index)).slice(-14);
+    let rest=(text.slice(pos)+after).replace(/^\s+/,'');
+    rest=rest.replace(/^(?:[,;]?\s*(?:und|oder|bis|sowie)?\s*§§?\s*\d+[a-z]?(?:\s*(?:Abs\.|Absatz|S\.|Satz|Nr\.|Nummer)\s*\d+[a-z]?)*)+\s*/,'');
+    let ok=!/(?:AEAO|UStAE|\bAO)\s*(?:zu|nach)?\s*$/.test(before);
+    if(!ok){}
+    else if(/^EStG\b/.test(rest))ok=true;
     else if(OTHERLAW.test(rest))ok=false;
     else{const w=rest.match(/^(?:des|der|dem)\s+([A-ZÄÖÜ][^\s,;.)]*)/);if(w&&!/^(Gesetzes|Gesetz|Einkommensteuergesetzes)/.test(w[1]))ok=false}
     if(ok)items.forEach(it=>{if(FD[it.nr])out.push(it)});
     re.lastIndex=Math.max(re.lastIndex,pos)}
   return out}
+function ctxText(n,dir){const nxt=dir>0?'nextSibling':'previousSibling';let s='',x=n,g=0;while(s.length<90&&g++<40){let nx=x[nxt];while(!nx&&x.parentNode&&x.parentNode!==document.body){x=x.parentNode;if(x.matches&&x.matches('p,li,div,td,th,h3,summary,.lawbox'))return s;nx=x[nxt]}if(!nx)break;if(nx.nodeType===1&&nx.matches('p,li,div,td,th,h3,ul,ol,table'))break;s=dir>0?s+(nx.textContent||''):(nx.textContent||'')+s;x=nx}return s}
+const afterText=n=>ctxText(n,1),beforeText=n=>ctxText(n,-1);
 function linkify(root){
   if(S.tab==='pruefung')return;
   const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(n){if(n.nodeValue.indexOf('§')<0)return 3;const p=n.parentElement;if(!p||p.closest('button,a,input,textarea,select,summary,h1,h2,.ref,.nlist,.tab,.chap,.chip,#tip,script,style'))return 3;return 1}});
   const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
-  nodes.forEach(n=>{const t=n.nodeValue,rs=scanRefs(t);if(!rs.length)return;const f=document.createDocumentFragment();let p=0;
+  nodes.forEach(n=>{const t=n.nodeValue,rs=scanRefs(t,afterText(n),beforeText(n));if(!rs.length)return;const f=document.createDocumentFragment();let p=0;
     rs.forEach(r=>{if(r.s<p)return;if(r.s>p)f.append(t.slice(p,r.s));const sp=document.createElement('span');sp.className='ref';sp.tabIndex=0;sp.dataset.rn=r.nr;sp.dataset.ra=r.abs;sp.dataset.rs=r.satz;sp.dataset.rz=r.nn;sp.textContent=t.slice(r.s,r.e);f.append(sp);p=r.e});
     if(p<t.length)f.append(t.slice(p));n.replaceWith(f)})}
 const tip=document.createElement('div');tip.id='tip';tip.setAttribute('role','dialog');document.body.appendChild(tip);
