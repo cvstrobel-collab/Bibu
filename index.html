@@ -204,7 +204,7 @@ function vImpressum(){
 function renderHead(){
   const co=COURSES.find(c=>c.id===S.course);
   $('#chapters').innerHTML=co.chapters.map(h=>`<button class="chap" aria-pressed="${h.n===S.chap}" ${h.ready?'':'disabled'} data-n="${h.n}"><b>Kap. ${h.n}${h.ready?'':' · folgt'}</b>${h.name}</button>`).join('');
-  const tabs=[['vorwort','Vorwort'],['lernen','Lernen'],['gesetze','Gesetze'],['quiz','Quiz'],['karten','Karteikarten'],['pruefung','Prüfung'],['fortschritt','Fortschritt'],['impressum','Impressum']];
+  const tabs=[['vorwort','Vorwort'],['lernen','Lernen'],['gesetze','Gesetze'],['quiz','Quiz'],['abschluss','Abschlussfragen'],['karten','Karteikarten'],['pruefung','Prüfung'],['fortschritt','Fortschritt'],['impressum','Impressum']];
   $('#tabs').innerHTML=tabs.map(([id,l])=>`<button class="tab" role="tab" aria-selected="${S.tab===id}" data-t="${id}">${l}</button>`).join('');
 }
 document.addEventListener('click',e=>{
@@ -215,7 +215,7 @@ document.addEventListener('click',e=>{
   if(t){S.tab=t.dataset.t;go()}
 });
 $('#theme').onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=dark?'light':'dark'};
-function go(){renderHead();({vorwort:vVorwort,impressum:vImpressum,lernen:vLernen,gesetze:vGesetze,quiz:vQuiz,karten:vKarten,pruefung:vPruefung,fortschritt:vFort})[S.tab]();window.scrollTo({top:0})}
+function go(){if(S.tab!=='abschluss'&&S.quiz&&S.quiz.abs)S.quiz=null;renderHead();({vorwort:vVorwort,impressum:vImpressum,lernen:vLernen,gesetze:vGesetze,quiz:vQuiz,karten:vKarten,abschluss:vAbschluss,pruefung:vPruefung,fortschritt:vFort})[S.tab]();window.scrollTo({top:0})}
 
 /* ============ LERNEN ============ */
 function blk(b){
@@ -362,6 +362,7 @@ window.addEventListener('scroll',()=>{if(tip.style.display==='block'&&!pinned)hi
   mo=new MutationObserver(run);document.addEventListener('DOMContentLoaded',run);if(document.readyState!=='loading')run();mo.observe($('#view'),{childList:true,subtree:true})})();
 /* ============ QUIZ ============ */
 function startQuiz(filter){
+  if(typeof filter==='string'&&filter.indexOf('abschluss:')===0)return startAbschluss(filter.slice(10));
   const d=cur();let qs=d.quiz.map((q,i)=>({...q,i}));
   if(filter==='rechnen')qs=qs.filter(q=>q.r);
   S.quiz={qs:shuffle(qs).map(q=>{const idx=shuffle(q.o.map((_,k)=>k));return {...q,opts:idx.map(k=>q.o[k]),ans:idx.indexOf(q.a)}}),n:0,score:0,ans:null,done:false,filter,rec:[]};
@@ -373,13 +374,13 @@ function vQuiz(){
     $('#q-all').onclick=()=>startQuiz();$('#q-calc').onclick=()=>startQuiz('rechnen');return}
   const Q=S.quiz;
   if(Q.done){const p=Math.round(Q.score/Q.qs.length*100);
-    try{const k=key();if(!Q.filter&&(prog.best[k]||0)<p){prog.best[k]=p;save()}}catch(e){}
-    $('#view').innerHTML=`<div class="card"><h2>Ergebnis</h2><p class="big">${Q.score} / ${Q.qs.length}</p><p class="muted">${p} % richtig. ${p>=80?'Sehr gut, das sitzt.':p>=50?'Solide Basis. Die Karteikarten helfen bei den Lücken.':'Lesen Sie den Stoff noch einmal und versuchen Sie es erneut.'}</p><div class="row"><button class="btn" id="again">Nochmal</button><button class="btn ghost" id="q-back">Zur Übersicht</button><button class="btn ghost" data-t="lernen">Stoff wiederholen</button></div></div>`;
-    $('#again').onclick=()=>startQuiz(Q.filter);$('#q-back').onclick=()=>{S.quiz=null;vQuiz()};return}
+    try{const k=Q.abs?('ab-'+S.course+'-'+Q.abs):key();if((!Q.filter||Q.abs)&&(prog.best[k]||0)<p){prog.best[k]=p;save()}}catch(e){}
+    $('#view').innerHTML=`<div class="card"><h2>Ergebnis</h2><p class="big">${Q.score} / ${Q.qs.length}</p><p class="muted">${p} % richtig. ${p>=80?'Sehr gut, das sitzt.':p>=50?'Solide Basis. Die Karteikarten helfen bei den Lücken.':'Lesen Sie den Stoff noch einmal und versuchen Sie es erneut.'}</p><div class="row"><button class="btn" id="again">Nochmal</button><button class="btn ghost" id="q-back">Zur Übersicht</button>${Q.abs?'':'<button class="btn ghost" data-t="lernen">Stoff wiederholen</button>'}</div></div>`;
+    $('#again').onclick=()=>startQuiz(Q.filter);$('#q-back').onclick=()=>{S.quiz=null;go()};return}
   const q=Q.qs[Q.n];Q.rec=Q.rec||[];
-  $('#view').innerHTML=ctlBar()+`<div class="card"><div class="qhead"><span>Frage ${Q.n+1} von ${Q.qs.length}</span><span class="par">${esc(q.t)}</span></div><div class="progress"><i style="width:${Q.n/Q.qs.length*100}%"></i></div><p class="q">${q.q}</p>
+  $('#view').innerHTML=ctlBar()+`<div class="card"><div class="qhead"><span>${Q.abs?'Abschlussfragen · ':''}Frage ${Q.n+1} von ${Q.qs.length}</span><span class="par">${esc(q.t)}</span></div><div class="progress"><i style="width:${Q.n/Q.qs.length*100}%"></i></div><p class="q">${q.q}</p>
    ${q.opts.map((o,i)=>`<button class="opt" data-i="${i}">${o}</button>`).join('')}<div id="fb"></div></div>`;
-  ctlBind(()=>startQuiz(Q.filter),()=>{if(Q.n>0){Q.n--;Q.ans=null;vQuiz()}else{S.quiz=null;vQuiz()}});
+  ctlBind(()=>startQuiz(Q.filter),()=>{if(Q.n>0){Q.n--;Q.ans=null;vQuiz()}else{S.quiz=null;go()}});
   const show=pick=>{
     const ok=pick===q.ans;
     document.querySelectorAll('.opt').forEach((x,i)=>{x.disabled=true;if(i===q.ans)x.classList.add('ok');else if(i===pick)x.classList.add('bad')});
@@ -391,6 +392,45 @@ function vQuiz(){
   document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
     if(Q.rec[Q.n]!==undefined)return;const pick=+b.dataset.i;Q.rec[Q.n]=pick;Q.ans=pick;if(pick===q.ans)Q.score++;show(pick);
   });
+}
+
+
+/* ============ ABSCHLUSSFRAGEN ============ */
+const ABS_N=30;
+function absGroups(){
+  const D=DATA[S.course]||{};
+  let g;
+  if(typeof CHAPTERS!=='undefined'&&typeof SA!=='undefined'){
+    g=SA.map(s=>({id:s.id,name:s.name,chaps:CHAPTERS.filter(c=>c.sa===s.id).map(c=>c.n)}));
+  }else if(S.course==='wfw'){
+    g=[{id:'ao',name:'Abgabenordnung',chaps:[2]},{id:'est',name:'Einkommensteuer',chaps:[3]},{id:'kst',name:'Körperschaftsteuer',chaps:[4]},{id:'gew',name:'Gewerbesteuer',chaps:[5]},{id:'ust',name:'Umsatzsteuer',chaps:[6]},{id:'erb',name:'Erbschaftsteuer, Grunderwerbsteuer, Grundsteuer',chaps:[7]}];
+  }else{
+    g=[{id:'est',name:'Einkommensteuer',chaps:Object.keys(D).map(Number).sort((a,b)=>a-b)}];
+  }
+  return g.map(x=>({...x,pool:x.chaps.reduce((s,n)=>s+(D[n]?D[n].quiz.length:0),0)})).filter(x=>x.pool>0);
+}
+function absDraw(g){
+  const D=DATA[S.course];
+  const lists=g.chaps.map(n=>{
+    const seen=new Set(),first=[],rest=[];
+    shuffle(D[n].quiz.map(q=>({...q,ch:n}))).forEach(q=>{if(seen.has(q.t))rest.push(q);else{seen.add(q.t);first.push(q)}});
+    return first.concat(rest)});
+  const out=[],order=shuffle(lists.map((_,k)=>k));let i=0;
+  const used=new Set();
+  while(out.length<ABS_N&&lists.some(l=>l.length>i)){for(const k of order){const q=lists[k][i];if(q&&out.length<ABS_N&&!used.has(q.q)){used.add(q.q);out.push(q)}}i++}
+  return shuffle(out);
+}
+function startAbschluss(id){
+  const g=absGroups().find(x=>x.id===id);if(!g)return;
+  S.quiz={qs:absDraw(g).map(q=>{const idx=shuffle(q.o.map((_,k)=>k));return {...q,opts:idx.map(k=>q.o[k]),ans:idx.indexOf(q.a)}}),n:0,score:0,ans:null,done:false,filter:'abschluss:'+id,abs:id,rec:[]};
+  vQuiz();
+}
+function vAbschluss(){
+  if(S.quiz&&S.quiz.abs)return vQuiz();
+  S.quiz=null;const b=prog.best||{};
+  $('#view').innerHTML=`<div class="card"><h2>Abschlussfragen</h2><p>Je Steuerart ${ABS_N} Fragen zum gesamten Stoff, quer durch alle Kapitel gemischt. Bei jedem Start werden die Fragen neu zusammengestellt. Nach jeder Antwort erscheint die Erklärung.</p></div>`+
+   absGroups().map(g=>{const p=b['ab-'+S.course+'-'+g.id];return `<div class="card"><h2 style="font-size:1.05rem">${g.name}</h2><p class="muted">${g.chaps.length>1?g.chaps.length+' Kapitel':'1 Kapitel'} · ${g.pool} Fragen im Fragenpool${p!=null?' · Bestes Ergebnis: '+p+' %':''}</p><button class="btn" data-abs="${g.id}">Abschlussfragen starten</button></div>`}).join('');
+  document.querySelectorAll('[data-abs]').forEach(x=>x.onclick=()=>startAbschluss(x.dataset.abs));
 }
 
 /* ============ KARTEIKARTEN ============ */
